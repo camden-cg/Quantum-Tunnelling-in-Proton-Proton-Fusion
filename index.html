@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quantum Tunneling: Probability Slider (Fixed)</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --panel-bg: #1e1e1e;
+            --text-color: #ffffff;
+            --quantum-color: #00e5ff;
+            --classical-color: #f44336;
+            --proton: #ff3333;
+            --neutron: #3366ff;
+            --positron: #ffff00;
+            --neutrino: #00ffcc;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            color: var(--quantum-color);
+            text-shadow: 0 0 10px rgba(0, 229, 255, 0.3);
+            margin-bottom: 10px;
+        }
+
+        #container {
+            width: 800px;
+            background: var(--panel-bg);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        canvas {
+            background-color: #050505;
+            border: 2px solid #333;
+            border-radius: 8px;
+            display: block;
+        }
+
+        .controls-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #000;
+            padding: 15px 20px;
+            border-radius: 8px;
+            border: 1px solid #333;
+        }
+
+        /* Toggle Switch */
+        .toggle-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: bold;
+            font-size: 1rem;
+        }
+        
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 28px;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: var(--classical-color);
+            transition: .4s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        input:checked + .slider { background-color: var(--quantum-color); }
+        input:checked + .slider:before { transform: translateX(22px); }
+
+        .classical-text { color: var(--classical-color); transition: 0.3s; }
+        .quantum-text { color: #555; transition: 0.3s; }
+        input:checked ~ .classical-text { color: #555; }
+        input:checked ~ .quantum-text { color: var(--quantum-color); }
+
+        /* Probability Slider */
+        .slider-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            width: 220px;
+            transition: opacity 0.3s;
+        }
+        .slider-label {
+            font-size: 0.85rem;
+            color: #aaa;
+            font-weight: bold;
+        }
+        .prob-highlight {
+            color: var(--quantum-color);
+        }
+        .slider-ticks {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.7rem;
+            color: #666;
+        }
+        .range-slider {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            background: #333;
+            border-radius: 3px;
+            outline: none;
+        }
+        .range-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--quantum-color);
+            cursor: pointer;
+            box-shadow: 0 0 8px rgba(0, 229, 255, 0.6);
+        }
+        .range-slider:disabled {
+            cursor: not-allowed;
+        }
+        .range-slider:disabled::-webkit-slider-thumb {
+            background: #555;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* Legend */
+        .legend {
+            display: flex;
+            gap: 12px;
+            font-size: 0.85rem;
+        }
+        .legend-item { display: flex; align-items: center; gap: 4px; }
+        .dot { width: 10px; height: 10px; border-radius: 50%; }
+
+        .info-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .panel {
+            background: #000;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            min-height: 120px; 
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+        }
+
+        .panel h3 {
+            margin: 0 0 10px 0;
+            font-size: 1rem;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        #statusText {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+            min-height: 28px;
+        }
+
+        #reactionText {
+            font-family: monospace;
+            font-size: 1.1rem;
+            color: #ddd;
+        }
+
+        #explanationText {
+            font-size: 0.95rem;
+            line-height: 1.4;
+            color: #ccc;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Proton-Proton Fusion Simulator</h1>
+    
+    <div id="container">
+        <canvas id="simCanvas" width="760" height="300"></canvas>
+        
+        <div class="controls-row">
+            <div class="toggle-wrapper">
+                <span class="classical-text" id="labelClassic">Classical</span>
+                <label class="switch">
+                    <input type="checkbox" id="modeToggle" checked>
+                    <span class="slider"></span>
+                </label>
+                <span class="quantum-text" id="labelQuantum">Quantum</span>
+            </div>
+
+            <div class="slider-wrapper" id="probContainer">
+                <label for="probSlider" class="slider-label">Tunneling Probability: <span id="probValue" class="prob-highlight">30%</span></label>
+                <input type="range" id="probSlider" min="0" max="100" value="30" class="range-slider">
+                <div class="slider-ticks">
+                    <span>Real-life (~0%)</span>
+                    <span>Certain (100%)</span>
+                </div>
+            </div>
+
+            <div class="legend">
+                <div class="legend-item"><div class="dot" style="background: var(--proton);"></div> p⁺</div>
+                <div class="legend-item"><div class="dot" style="background: var(--neutron);"></div> n⁰</div>
+                <div class="legend-item"><div class="dot" style="background: var(--positron);"></div> e⁺</div>
+                <div class="legend-item"><div class="dot" style="background: var(--neutrino);"></div> νe</div>
+            </div>
+        </div>
+
+        <div class="info-row">
+            <div class="panel">
+                <h3>Live Status</h3>
+                <div id="statusText">Waiting...</div>
+                <div id="reactionText">p⁺ + p⁺ &rarr; ?</div>
+            </div>
+            <div class="panel">
+                <h3>Physics Engine</h3>
+                <div id="explanationText">Explanation will appear here.</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const toggle = document.getElementById('modeToggle');
+        const probSlider = document.getElementById('probSlider');
+        const probValue = document.getElementById('probValue');
+        const probContainer = document.getElementById('probContainer');
+        
+        const statusText = document.getElementById('statusText');
+        const reactionText = document.getElementById('reactionText');
+        const explanationText = document.getElementById('explanationText');
+        const labelClassic = document.getElementById('labelClassic');
+        const labelQuantum = document.getElementById('labelQuantum');
+
+        let isQuantum = toggle.checked;
+        let tunnelingProbability = probSlider.value / 100;
+        
+        probSlider.addEventListener('input', (e) => {
+            probValue.textContent = e.target.value + '%';
+            tunnelingProbability = e.target.value / 100;
+        });
+
+        toggle.addEventListener('change', (e) => {
+            isQuantum = e.target.checked;
+            updateLabels();
+            resetSimulation();
+        });
+
+        function updateLabels() {
+            if (isQuantum) {
+                labelClassic.style.color = "#555";
+                labelQuantum.style.color = "var(--quantum-color)";
+                probSlider.disabled = false;
+                probContainer.style.opacity = '1';
+            } else {
+                labelClassic.style.color = "var(--classical-color)";
+                labelQuantum.style.color = "#555";
+                probSlider.disabled = true;
+                probContainer.style.opacity = '0.4';
+            }
+        }
+
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+
+        let p1, p2, smallParticles, state, timer, collapseTimer, collapseDice;
+
+        function resetSimulation() {
+            p1 = { x: 50, y: centerY, vx: 2.2, radius: 15, color: '#ff3333', type: 'proton', spreadX: 20, spreadY: 20 };
+            p2 = { x: canvas.width - 50, y: centerY, vx: -2.2, radius: 15, color: '#ff3333', type: 'proton', spreadX: 20, spreadY: 20 };
+            smallParticles = [];
+            state = 'approaching';
+            timer = 0;
+            collapseTimer = 0;
+            
+            // "Roll the dice" for this specific run. 
+            collapseDice = Math.random(); 
+            
+            statusText.innerHTML = "Accelerating...";
+            statusText.style.color = "#ffffff";
+            reactionText.innerHTML = "p⁺ + p⁺ &rarr; ?";
+            
+            if (isQuantum) {
+                explanationText.innerHTML = "<strong>Quantum Tunneling:</strong> Adjust the slider to alter the probabilistic nature of the universe. At 'Real-life' (almost 0%), the waves will almost always reflect. Near 'Certain', the overlap triggers fusion.";
+            } else {
+                explanationText.innerHTML = "<strong>Continuous Classical Force:</strong> Protons are solid masses. The Coulomb repulsion smoothly increases (1/r²) as they get closer, gracefully sapping their kinetic energy until they are forced to turn around.";
+            }
+        }
+
+        function triggerFusion(message) {
+            state = 'fused';
+            collapseTimer = timer;
+            p1.vx = 0; p2.vx = 0;
+            
+            p1.x = centerX - 12; p2.x = centerX + 12; 
+            
+            p2.color = 'var(--neutron)'; 
+            p2.type = 'neutron';
+            emitByproducts(centerX, centerY);
+            
+            statusText.innerHTML = message;
+            statusText.style.color = "var(--quantum-color)";
+            reactionText.innerHTML = "p⁺ + p⁺ &rarr; <sup>2</sup>H + e⁺ + ν<sub>e</sub>";
+            explanationText.innerHTML = "<strong>Result:</strong> Probability threshold met! The wave functions collapsed. The strong nuclear force engaged, fusing them into Deuterium and emitting a positron and neutrino.";
+        }
+
+        function drawPotentialField() {
+            ctx.strokeStyle = '#111';
+            ctx.lineWidth = 1;
+            for(let i=0; i<canvas.width; i+=40) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke();
+            }
+
+            let fieldWidth = 250;
+            let grad = ctx.createLinearGradient(centerX - fieldWidth, 0, centerX + fieldWidth, 0);
+            
+            let fieldColor = isQuantum ? 'rgba(0, 229, 255,' : 'rgba(244, 67, 54,';
+            
+            grad.addColorStop(0, `${fieldColor} 0)`);
+            grad.addColorStop(0.3, `${fieldColor} 0.1)`);
+            grad.addColorStop(0.45, `${fieldColor} 0.4)`);
+            grad.addColorStop(0.5, `${fieldColor} 0.8)`);
+            grad.addColorStop(0.55, `${fieldColor} 0.4)`);
+            grad.addColorStop(0.7, `${fieldColor} 0.1)`);
+            grad.addColorStop(1, `${fieldColor} 0)`);
+
+            ctx.fillStyle = grad;
+            ctx.fillRect(centerX - fieldWidth, 0, fieldWidth * 2, canvas.height);
+
+            ctx.strokeStyle = `${fieldColor} 0.5)`;
+            ctx.lineWidth = 1;
+            for (let i = 1; i < 6; i++) {
+                let curve = i * 30;
+                ctx.beginPath();
+                ctx.moveTo(centerX - curve, 0); ctx.lineTo(centerX - curve, canvas.height);
+                ctx.moveTo(centerX + curve, 0); ctx.lineTo(centerX + curve, canvas.height);
+                ctx.stroke();
+            }
+            
+            ctx.fillStyle = '#888';
+            ctx.font = '12px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('Coulomb Potential V(r) ∝ 1/r', centerX, 20);
+        }
+
+        function drawEvolvingWavefunction(p, direction) {
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            
+            let maxRadius = p.spreadX;
+            let layers = 15; 
+            
+            for (let i = layers; i > 0; i--) {
+                let currentRadiusX = (maxRadius / layers) * i;
+                let currentRadiusY = (p.spreadY / layers) * i;
+                
+                let phase = (i * 0.8) - (timer * 0.15);
+                let amplitude = 0.5 + 0.5 * Math.sin(phase);
+                
+                let envelope = 1 - (i / layers); 
+                let alpha = amplitude * envelope * 0.8;
+
+                ctx.beginPath();
+                ctx.ellipse(0, 0, currentRadiusX, currentRadiusY, 0, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(0, 229, 255, ${alpha})`;
+                ctx.fill();
+            }
+
+            ctx.beginPath();
+            ctx.arc(0, 0, 2, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawSolidParticle(p) {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+            ctx.fillStyle = p.color;
+            ctx.fill();
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = p.color;
+            ctx.closePath();
+            ctx.shadowBlur = 0;
+
+            if (p.type === 'proton') {
+                ctx.fillStyle = '#fff';
+                ctx.font = '20px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('+', p.x, p.y);
+            }
+        }
+
+        function emitByproducts(x, y) {
+            smallParticles.push({ x: x, y: y, vx: -1.5, vy: -2, radius: 6, color: '#ffff00', label: 'e⁺' });
+            smallParticles.push({ x: x, y: y, vx: 2, vy: 1.5, radius: 4, color: '#00ffcc', label: 'νe' });
+        }
+
+        function animateSmallParticles() {
+            smallParticles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fillStyle = p.color;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = p.color;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                
+                ctx.fillStyle = '#fff';
+                ctx.font = '12px Arial';
+                ctx.fillText(p.label, p.x, p.y - 12);
+            });
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            timer++;
+
+            drawPotentialField();
+
+            let dist1 = Math.max(Math.abs(centerX - p1.x), 10);
+            let dist2 = Math.max(Math.abs(centerX - p2.x), 10);
+
+            if (state === 'approaching' || state === 'repelled') {
+                
+                let repulsionConstant = 2500; 
+                let force1 = repulsionConstant / (dist1 * dist1);
+                let force2 = repulsionConstant / (dist2 * dist2);
+
+                p1.vx -= force1; 
+                p2.vx += force2; 
+
+                p1.x += p1.vx;
+                p2.x += p2.vx;
+
+                if (!isQuantum) {
+                    // CLASSICAL LOGIC
+                    if (p1.vx <= 0 && state === 'approaching') {
+                        state = 'repelled';
+                        statusText.innerHTML = "Kinetic Energy Depleted";
+                        statusText.style.color = "var(--classical-color)";
+                    }
+                    drawSolidParticle(p1);
+                    drawSolidParticle(p2);
+
+                    if (p1.x < -100) resetSimulation();
+
+                } else {
+                    // QUANTUM LOGIC
+                    let spreadRate = 1.2 + (400 / dist1); 
+                    p1.spreadX += spreadRate;
+                    p1.spreadY += spreadRate * 0.3; 
+                    
+                    p2.spreadX += spreadRate;
+                    p2.spreadY += spreadRate * 0.3;
+
+                    if (state === 'approaching') {
+                        let forwardProbabilityEdge = p1.x + p1.spreadX * 0.85;
+                        
+                        // Condition 1: Wave expands fast enough to cross the center line
+                        let waveOverlapsCenter = forwardProbabilityEdge >= centerX;
+                        // Condition 2: The moment of closest approach (velocity drops to 0)
+                        let reachedTurningPoint = p1.vx <= 0;
+
+                        // Trigger the probability roll either when the wave touches the center, 
+                        // OR at the classical turning point (which is the thinnest point of the barrier)
+                        if (waveOverlapsCenter || reachedTurningPoint) {
+                            if (collapseDice < tunnelingProbability) {
+                                triggerFusion("Quantum Tunneling Occurred!");
+                            } else if (reachedTurningPoint) {
+                                // If they failed the probability check AND they reached 0 velocity, push them back
+                                state = 'repelled';
+                                statusText.innerHTML = "Wave Reflected...";
+                                statusText.style.color = "#aaaaaa";
+                            }
+                        }
+                    }
+
+                    drawEvolvingWavefunction(p1, 1);
+                    drawEvolvingWavefunction(p2, -1);
+                    
+                    if (p1.x < -100) resetSimulation();
+                }
+            } else if (state === 'fused') {
+                p1.x = centerX - 12 + Math.sin(timer * 0.1) * 1.5;
+                p2.x = centerX + 12 + Math.sin(timer * 0.1) * 1.5;
+                p1.y = centerY + Math.cos(timer * 0.1) * 1.5;
+                p2.y = centerY - Math.cos(timer * 0.1) * 1.5;
+                
+                drawSolidParticle(p1);
+                drawSolidParticle(p2);
+                
+                let timeSinceCollapse = timer - collapseTimer;
+                if (timeSinceCollapse < 40) {
+                    ctx.beginPath();
+                    let flashRadius = Math.max(0, 200 - (timeSinceCollapse * 5));
+                    ctx.arc(centerX, centerY, flashRadius, 0, Math.PI*2);
+                    ctx.fillStyle = `rgba(0, 229, 255, ${0.4 - timeSinceCollapse/100})`;
+                    ctx.fill();
+                    
+                    ctx.beginPath();
+                    ctx.arc(centerX, centerY, timeSinceCollapse * 3, 0, Math.PI*2);
+                    ctx.fillStyle = `rgba(255, 255, 255, ${1 - timeSinceCollapse/40})`;
+                    ctx.fill();
+                }
+
+                if (timeSinceCollapse > 350) resetSimulation();
+            }
+
+            animateSmallParticles();
+            requestAnimationFrame(animate);
+        }
+
+        updateLabels();
+        resetSimulation();
+        animate();
+    </script>
+</body>
+</html>
